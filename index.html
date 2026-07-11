@@ -1,0 +1,44 @@
+
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>STEP Mengen</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f7fb;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#dbe3ee;--accent:#2563eb;--danger:#b91c1c}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#111827;--text:#f8fafc;--muted:#94a3b8;--line:#263244;--accent:#3b82f6;--danger:#fca5a5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:900px;margin:auto;padding:24px 18px}.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px}
+h1{margin:0 0 6px;font-size:40px}p{color:var(--muted)}.picker{border:2px dashed var(--line);border-radius:18px;padding:22px;margin:20px 0}
+input{width:100%;font-size:16px}button{width:100%;padding:15px;border:0;border-radius:14px;margin-top:10px;background:var(--accent);color:white;font-size:18px;font-weight:700}
+button:disabled{opacity:.45}.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.status{margin-top:16px;color:var(--muted)}.error{color:var(--danger);white-space:pre-wrap}.hidden{display:none}.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:20px;min-width:620px}th,td{padding:13px 10px;border-bottom:1px solid var(--line);text-align:left}
+th:nth-child(n+2),td:nth-child(n+2){text-align:right}
+</style>
+</head>
+<body><main><section class="card">
+<h1>STEP Mengen</h1>
+<p>Dateiname, Oberfläche in mm² und Volumen in mm³.</p>
+<div class="picker"><input id="files" type="file" multiple accept=".step,.stp"></div>
+<button id="eval">Auswerten</button>
+<button id="excel" class="secondary hidden">Excel herunterladen</button>
+<div id="status" class="status"></div><div id="error" class="error"></div>
+<div class="wrap"><table id="table" class="hidden"><thead><tr><th>Dateiname</th><th>Oberfläche (mm²)</th><th>Volumen (mm³)</th></tr></thead><tbody></tbody></table></div>
+</section></main>
+<script>
+const f=document.getElementById("files"),e=document.getElementById("eval"),x=document.getElementById("excel"),s=document.getElementById("status"),r=document.getElementById("error"),t=document.getElementById("table"),b=t.querySelector("tbody");
+let results=[]; const fmt=v=>new Intl.NumberFormat("de-CH",{minimumFractionDigits:3,maximumFractionDigits:3}).format(v);
+e.onclick=async()=>{r.textContent="";b.innerHTML="";t.classList.add("hidden");x.classList.add("hidden");results=[];
+if(!f.files.length){r.textContent="Bitte mindestens eine STEP-Datei auswählen.";return}
+e.disabled=true;s.textContent="Dateien werden ausgewertet …";const fd=new FormData();for(const file of f.files)fd.append("files",file);
+try{const res=await fetch("/auswerten",{method:"POST",body:fd});const data=await res.json();if(!res.ok)throw new Error(data.detail||"Auswertung fehlgeschlagen.");
+results=data.results;for(const row of results){const tr=document.createElement("tr");tr.innerHTML=`<td>${row.filename}</td><td>${fmt(row.area_mm2)}</td><td>${fmt(row.volume_mm3)}</td>`;b.appendChild(tr)}
+t.classList.remove("hidden");x.classList.remove("hidden");s.textContent=`${results.length} Datei(en) ausgewertet.`;if(data.errors?.length)r.textContent="Nicht ausgewertet:\n"+data.errors.join("\n");
+}catch(err){s.textContent="";r.textContent=err.message}finally{e.disabled=false}};
+x.onclick=async()=>{x.disabled=true;s.textContent="Excel wird erstellt …";try{const res=await fetch("/excel",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({results})});if(!res.ok){const d=await res.json();throw new Error(d.detail)}
+const blob=await res.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="STEP_Mengen_mm2_mm3.xlsx";a.click();URL.revokeObjectURL(url);s.textContent="Excel wurde erstellt.";
+}catch(err){r.textContent=err.message}finally{x.disabled=false}};
+</script></body></html>
